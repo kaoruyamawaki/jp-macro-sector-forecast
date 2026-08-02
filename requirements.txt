@@ -1,0 +1,17 @@
+# リポジトリ層(src/repository)の実行・テストに必要な依存
+# インストール: uv pip install --python .venv/Scripts/python.exe -r requirements.txt
+# (Tier2プリフライト用の依存は preflight/requirements.txt に分離してある)
+psycopg[binary]>=3.2
+python-dotenv>=1.0
+pytest>=8.0
+# 立花証券e支店APIの公開鍵認証(仮想URLのRSA復号)。import は Cryptodome.*
+# (Crypto.* の pycryptodome とは別パッケージ。公式サンプルと同じ方を使う)
+pycryptodomex>=3.20
+# JPX 東証上場銘柄一覧 data_j.xls の読み取り(BIFF形式の .xls。openpyxl では読めない)
+xlrd>=2.0
+# Tier2(系統A=GPT-5.4 Mini、系統B=Gemini 3.5 Flash-Lite。6-4節・src/tier2.py)
+openai>=1.0
+google-genai>=0.1
+pydantic>=2.0
+# Verifierのナラティブ生成(Claude Opus 5、6-5節・src/narrative.py)
+anthropic>=0.40

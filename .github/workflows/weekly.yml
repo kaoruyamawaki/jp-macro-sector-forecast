@@ -1,0 +1,111 @@
+# 週次パイプラインの自動実行(handoff-summary.md 4-8節、2026-08-02)
+#
+# 【なぜGitHub Actionsか】週1回・4分の処理に対し、パブリックリポジトリなら
+# 実行時間は無制限、プライベートでも月2,000分の無料枠がある。AWS Lambda +
+# EventBridge でも無料枠に収まるが、コードが既にGitHubにあるぶんこちらが薄い。
+#
+# 【ローカル非依存】DBは DATABASE_URL(Supabase / Neon)を指すので、
+# Kaoruさんのマシンが起動しているかどうかに関係なく走る。
+# 25年分の株価と156週バックテストはローカルに残るが、それらは
+# 一度きりの研究用計算であって定期実行の対象ではない
+# (scripts/sync_to_cloud.py の冒頭を参照)。
+#
+# 【秘密情報】4つとも GitHub の Settings > Secrets and variables > Actions に
+# 登録する。ログに値が出ないよう、echo や set -x で参照しないこと。
+
+name: weekly-forecast
+
+on:
+  schedule:
+    # 毎週月曜 00:10 UTC = 日本時間 月曜 09:10。
+    # 4-8節の週次サイクルは「週の初めに、それまでのデータだけで判断する」ので
+    # 月曜の朝に回す。GitHubのcronは5分未満の間隔を受け付けない点に注意
+    # (週次なので無関係だが、間隔を縮めるときに引っかかる)
+    - cron: "10 0 * * 1"
+  # 手動実行も可能にする(初回の動作確認と、失敗時の再実行のため)
+  workflow_dispatch:
+    inputs:
+      week_start:
+        description: "対象週の月曜日 (YYYY-MM-DD)。省略時は直近の月曜"
+        required: false
+        type: string
+
+# GITHub_TOKEN の権限を明示する(2026-08-02 セキュリティチェックで追加)。
+# このリポジトリの既定は read-only なので、明示しないと最後の
+# `git push`(exports/ のコミット)が 403 で失敗する。逆に書きすぎると
+# ワークフローが侵害された時の被害が広がるので、必要な contents: write
+# だけに絞る(最小権限)。
+permissions:
+  contents: write
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    # 全17セクターで249秒だった実測に対し十分な余裕。
+    # 無限に回ってActions時間を食い潰さないための上限でもある
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 依存をインストール
+        run: pip install -r requirements.txt
+
+      - name: 対象週を決める
+        id: week
+        run: |
+          if [ -n "${{ inputs.week_start }}" ]; then
+            echo "value=${{ inputs.week_start }}" >> "$GITHUB_OUTPUT"
+          else
+            # 当日を含む直近の月曜(GNU date。ubuntu-latest なので使える)
+            echo "value=$(date -d 'last monday' +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: パイプラインを実行
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python -m src.pipeline \
+            --week-start "${{ steps.week.outputs.value }}" \
+            --live-narrative
+
+      - name: 保持窓より古い株価を削除する
+        # これが無いとクラウドDBは週2.3MBずつ増え続け、1年で無料枠500MBに達する。
+        # 消えるのはクラウド側のコピーだけで、25年分の原本はローカルに残る
+        #
+        # main() の --prune は使えない。--schema の有無に関わらず
+        # _local_connection() を無条件に開く実装になっており、CIにはローカルDBが
+        # 無いため接続に失敗する。インライン python -c / ヒアドキュメントも
+        # 2026-08-02の初回実行でそれぞれ別の理由(YAML折り畳み・
+        # python-dotenvのフレーム探索)で失敗したため、実ファイルに切り出した。
+        # 詳細は scripts/prune_cloud_ci.py の冒頭コメントを参照。
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m scripts.prune_cloud_ci
+
+      - name: 提出用アーカイブのJSONを書き出す
+        # 表示層(Vercel)はこのJSONを読まない。認証を入れた時点で
+        # web/public/ 配下は「URLを知っていれば誰でも読める」ため使えなくなり、
+        # 表示は Supabase の認証付きビューを直接読む方式に変えた
+        # (db/005_web_views_rls.sql、scripts/export_json.py 冒頭を参照)。
+        # ここでの書き出しは提出用アーカイブとオフライン再現のための成果物
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m scripts.export_json --out exports
+
+      - name: 変更があればコミットする
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add exports
+          # 変更が無い週(再実行など)でジョブを失敗させない
+          git diff --staged --quiet || git commit -m "週次予測を更新: ${{ steps.week.outputs.value }}"
+          git push
