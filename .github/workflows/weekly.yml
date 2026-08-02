@@ -12,17 +12,17 @@
 #
 # 【秘密情報】4つとも GitHub の Settings > Secrets and variables > Actions に
 # 登録する。ログに値が出ないよう、echo や set -x で参照しないこと。
+#
+# 【このリポジトリでは schedule トリガーを外している】
+# ここは提出・公開用のコード一式であり、シークレットは設定していない。
+# 実運用の週次cronは private リポジトリ側(financial-forecast-project)で
+# 動いている。ここに schedule を残すと、シークレット未設定のまま毎週失敗し、
+# 意味のない失敗通知だけが飛ぶ。コードの参照用として workflow_dispatch のみ残す。
 
 name: weekly-forecast
 
 on:
-  schedule:
-    # 毎週月曜 00:10 UTC = 日本時間 月曜 09:10。
-    # 4-8節の週次サイクルは「週の初めに、それまでのデータだけで判断する」ので
-    # 月曜の朝に回す。GitHubのcronは5分未満の間隔を受け付けない点に注意
-    # (週次なので無関係だが、間隔を縮めるときに引っかかる)
-    - cron: "10 0 * * 1"
-  # 手動実行も可能にする(初回の動作確認と、失敗時の再実行のため)
+  # 手動実行のみ(このコードの動作を見たい場合用)。定期実行は private リポジトリ側で行う
   workflow_dispatch:
     inputs:
       week_start:
