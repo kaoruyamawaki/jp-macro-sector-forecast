@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
+/** 対象週の切り替え。Google Finance の期間チップに合わせた丸型の枠。 */
 export function WeekSelector({
   weeks,
   current,
@@ -12,12 +13,12 @@ export function WeekSelector({
   const router = useRouter();
 
   return (
-    <label className="text-sm">
-      対象週:{" "}
+    <label className="inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-4 pr-3 text-sm">
+      <span className="text-ink-muted">対象週</span>
       <select
         value={current}
         onChange={(e) => router.push(`/dashboard?week=${e.target.value}`)}
-        className="rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm dark:border-neutral-700 dark:bg-neutral-900"
+        className="cursor-pointer bg-transparent font-medium text-ink outline-none"
       >
         {weeks.map((w) => (
           <option key={w} value={w}>

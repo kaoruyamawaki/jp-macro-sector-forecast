@@ -1,8 +1,52 @@
 @import "tailwindcss";
 
+/* Google Finance のデザイントークン。
+ *
+ * 【名前をライト/ダークで共通にしている理由】値だけを下の media query で
+ * 差し替えることで、各コンポーネントに dark: の分岐を書かなくて済む。
+ * 以前は bg-white dark:bg-neutral-900 のような対を全箇所に書いていたため、
+ * 片方だけ直して不整合が出やすかった。 */
 @theme {
-  --color-bull: oklch(0.62 0.17 145);
-  --color-bear: oklch(0.60 0.20 25);
+  /* 面(奥から手前へ) */
+  --color-canvas: #ffffff; /* ページ地 */
+  --color-surface: #ffffff; /* カード */
+  --color-chip: #f1f3f4; /* チップ・入力欄の地 */
+  --color-line: #dadce0; /* 罫線・カード枠 */
+
+  /* 文字 */
+  --color-ink: #202124;
+  --color-ink-muted: #5f6368;
+
+  /* 強調(Google Blue 600) */
+  --color-brand: #1a73e8;
+
+  /* 騰落。Google Finance は上げ緑・下げ赤で、地色付きのチップにも同じ色相を使う */
+  --color-bull: #137333;
+  --color-bear: #a50e0e;
+  --color-bull-soft: #e6f4ea;
+  --color-bear-soft: #fce8e6;
+
+  /* Google Sans は非公開フォントなので使えない。Roboto + OS標準の日本語ゴシックで寄せる */
+  --font-sans: var(--font-roboto), "Helvetica Neue", Arial, "Hiragino Sans",
+    "Yu Gothic UI", "Noto Sans JP", sans-serif;
+}
+
+/* @theme はカスケードレイヤーに出るため、レイヤー外のこの指定が必ず勝つ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #202124;
+    --color-surface: #292a2d;
+    --color-chip: #303134;
+    --color-line: #3c4043;
+    --color-ink: #e8eaed;
+    --color-ink-muted: #9aa0a6;
+    /* ダークでは彩度を落とした明るい色に替える(Google の暗所向けパレット) */
+    --color-brand: #8ab4f8;
+    --color-bull: #81c995;
+    --color-bear: #f28b82;
+    --color-bull-soft: #1f3d2b;
+    --color-bear-soft: #3f2222;
+  }
 }
 
 :root {
@@ -10,11 +54,16 @@
 }
 
 body {
-  @apply bg-neutral-50 text-neutral-900 antialiased;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    @apply bg-neutral-950 text-neutral-100;
-  }
+/* フォームコントロールは既定のフォントを引き継がないブラウザがある */
+select,
+input,
+button,
+textarea {
+  font: inherit;
 }
